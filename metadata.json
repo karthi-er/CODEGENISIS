@@ -1,0 +1,6 @@
+{
+  "name": "CodeGenesis",
+  "description": "Autonomous multi-agent AI software engineering platform with 3D workflow and metrics visualization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

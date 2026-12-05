@@ -1,0 +1,410 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 200 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500));
+    }
+
+    function isValidUserSettings(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.preferredModel in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] &&
+             data.sandboxTimeoutSec is int && data.sandboxTimeoutSec >= 5 && data.sandboxTimeoutSec <= 120 &&
+             data.sandboxMemoryMb is int && data.sandboxMemoryMb >= 128 && data.sandboxMemoryMb <= 4096 &&
+             data.requireApprovalGate is bool &&
+             data.autoDebugEnabled is bool;
+    }
+
+    function isValidProject(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 4000 &&
+             data.techStack is string && data.techStack.size() >= 1 && data.techStack.size() <= 200 &&
+             data.status in ['QUEUED', 'RUNNING', 'AWAITING_APPROVAL', 'COMPLETED', 'FAILED'] &&
+             data.currentStage is string && data.currentStage.size() >= 1 && data.currentStage.size() <= 80 &&
+             data.qualityScore is int && data.qualityScore >= 0 && data.qualityScore <= 100 &&
+             data.testPassRate is int && data.testPassRate >= 0 && data.testPassRate <= 100 &&
+             data.filesCount is int && data.filesCount >= 0 && data.filesCount <= 500 &&
+             data.bugsFixedCount is int && data.bugsFixedCount >= 0 && data.bugsFixedCount <= 500 &&
+             data.architectureSummary is string && data.architectureSummary.size() <= 8000 &&
+             data.requirementsSummary is string && data.requirementsSummary.size() <= 8000 &&
+             data.documentationMarkdown is string && data.documentationMarkdown.size() <= 16000 &&
+             data.reviewSummary is string && data.reviewSummary.size() <= 8000;
+    }
+
+    function isValidProjectFile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.path is string && data.path.size() >= 1 && data.path.size() <= 300 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+             data.content is string && data.content.size() <= 120000 &&
+             data.agentAuthor is string && data.agentAuthor.size() >= 1 && data.agentAuthor.size() <= 80 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 500000;
+    }
+
+    function isValidRequirement(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.category in ['FUNCTIONAL', 'NON_FUNCTIONAL', 'SECURITY', 'API', 'DATABASE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'];
+    }
+
+    function isValidAgentTask(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.agentId is string && data.agentId.size() >= 1 && data.agentId.size() <= 40 &&
+             data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 80 &&
+             data.stageOrder is int && data.stageOrder >= 1 && data.stageOrder <= 12 &&
+             data.status in ['PENDING', 'RUNNING', 'AWAITING_APPROVAL', 'COMPLETED', 'FAILED'] &&
+             data.summary is string && data.summary.size() <= 2000 &&
+             data.outputPreview is string && data.outputPreview.size() <= 4000 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 600000;
+    }
+
+    function isValidAgentLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 80 &&
+             data.level in ['INFO', 'WARN', 'ERROR', 'SUCCESS'] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 2000;
+    }
+
+    function isValidCodeExecutionLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.command is string && data.command.size() >= 1 && data.command.size() <= 300 &&
+             data.stdout is string && data.stdout.size() <= 20000 &&
+             data.stderr is string && data.stderr.size() <= 20000 &&
+             data.exitCode is int && data.exitCode >= -1000 && data.exitCode <= 1000 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 600000 &&
+             data.memoryMb is int && data.memoryMb >= 0 && data.memoryMb <= 16384 &&
+             data.status in ['PASSED', 'FAILED'];
+    }
+
+    function isValidDebuggingRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.filePath is string && data.filePath.size() >= 1 && data.filePath.size() <= 300 &&
+             data.errorSummary is string && data.errorSummary.size() >= 1 && data.errorSummary.size() <= 2000 &&
+             data.rootCause is string && data.rootCause.size() >= 1 && data.rootCause.size() <= 4000 &&
+             data.fixDescription is string && data.fixDescription.size() >= 1 && data.fixDescription.size() <= 4000 &&
+             data.resolved is bool;
+    }
+
+    function isValidTestResult(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.suiteName is string && data.suiteName.size() >= 1 && data.suiteName.size() <= 120 &&
+             data.testName is string && data.testName.size() >= 1 && data.testName.size() <= 200 &&
+             data.status in ['PASSED', 'FAILED', 'SKIPPED'] &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 600000 &&
+             data.details is string && data.details.size() <= 2000;
+    }
+
+    function isValidProjectVersion(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.versionLabel is string && data.versionLabel.size() >= 1 && data.versionLabel.size() <= 40 &&
+             data.commitMessage is string && data.commitMessage.size() >= 1 && data.commitMessage.size() <= 500 &&
+             data.fileCount is int && data.fileCount >= 0 && data.fileCount <= 500;
+    }
+
+    function projectExists(userId, projectId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+    }
+
+    // --- USER PROFILE ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- USER SETTINGS ---
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'preferredModel', 'sandboxTimeoutSec', 'sandboxMemoryMb', 'requireApprovalGate', 'autoDebugEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'preferredModel', 'sandboxTimeoutSec', 'sandboxMemoryMb', 'requireApprovalGate', 'autoDebugEnabled', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidUserSettings(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         isValidUserSettings(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['preferredModel', 'sandboxTimeoutSec', 'sandboxMemoryMb', 'requireApprovalGate', 'autoDebugEnabled', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+
+      // --- PROJECTS ---
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'name', 'description', 'prompt', 'techStack', 'status', 'currentStage', 'qualityScore', 'testPassRate', 'filesCount', 'bugsFixedCount', 'architectureSummary', 'requirementsSummary', 'documentationMarkdown', 'reviewSummary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'prompt', 'techStack', 'status', 'currentStage', 'qualityScore', 'testPassRate', 'filesCount', 'bugsFixedCount', 'architectureSummary', 'requirementsSummary', 'documentationMarkdown', 'reviewSummary', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidProject(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidProject(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'techStack', 'status', 'currentStage', 'qualityScore', 'testPassRate', 'filesCount', 'bugsFixedCount', 'architectureSummary', 'requirementsSummary', 'documentationMarkdown', 'reviewSummary', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+
+        // --- PROJECT FILES ---
+        match /files/{fileId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(fileId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(fileId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'path', 'name', 'language', 'content', 'agentAuthor', 'sizeBytes', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'path', 'name', 'language', 'content', 'agentAuthor', 'sizeBytes', 'createdAt', 'updatedAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           isValidProjectFile(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(fileId) &&
+                           isValidProjectFile(incoming()) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['path', 'name', 'language', 'content', 'agentAuthor', 'sizeBytes', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(fileId);
+        }
+
+        // --- REQUIREMENTS ---
+        match /requirements/{reqId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(reqId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(reqId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'category', 'title', 'description', 'priority', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'category', 'title', 'description', 'priority', 'createdAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidRequirement(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(reqId);
+        }
+
+        // --- AGENT TASKS ---
+        match /agentTasks/{taskId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(taskId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(taskId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'agentId', 'agentName', 'stageOrder', 'status', 'summary', 'outputPreview', 'durationMs', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'agentId', 'agentName', 'stageOrder', 'status', 'summary', 'outputPreview', 'durationMs', 'createdAt', 'updatedAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           isValidAgentTask(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(taskId) &&
+                           isValidAgentTask(incoming()) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'outputPreview', 'durationMs', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(taskId);
+        }
+
+        // --- AGENT EXECUTION LOGS ---
+        match /agentLogs/{logId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(logId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(logId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'agentName', 'level', 'message', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'agentName', 'level', 'message', 'createdAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidAgentLog(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(logId);
+        }
+
+        // --- CODE EXECUTION LOGS ---
+        match /executionLogs/{execId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(execId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(execId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'command', 'stdout', 'stderr', 'exitCode', 'durationMs', 'memoryMb', 'status', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'command', 'stdout', 'stderr', 'exitCode', 'durationMs', 'memoryMb', 'status', 'createdAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidCodeExecutionLog(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(execId);
+        }
+
+        // --- DEBUGGING HISTORY ---
+        match /debugHistory/{debugId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(debugId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(debugId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'filePath', 'errorSummary', 'rootCause', 'fixDescription', 'resolved', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'filePath', 'errorSummary', 'rootCause', 'fixDescription', 'resolved', 'createdAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidDebuggingRecord(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(debugId);
+        }
+
+        // --- TEST RESULTS ---
+        match /testResults/{testId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(testId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(testId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'suiteName', 'testName', 'status', 'durationMs', 'details', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'suiteName', 'testName', 'status', 'durationMs', 'details', 'createdAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidTestResult(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(testId);
+        }
+
+        // --- PROJECT VERSIONS ---
+        match /versions/{versionId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(versionId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(versionId) &&
+                           incoming().userId == userId &&
+                           incoming().projectId == projectId &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'versionLabel', 'commitMessage', 'fileCount', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'versionLabel', 'commitMessage', 'fileCount', 'createdAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidProjectVersion(incoming()) &&
+                           projectExists(userId, projectId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(versionId);
+        }
+      }
+    }
+  }
+}

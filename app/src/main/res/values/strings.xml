@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">CodeGenesis</string>
+    <string name="tagline">From Natural Language to Working Software.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_engineer">Engineer</string>
+    <string name="nav_workspace">Workspace</string>
+    <string name="nav_centers">Centers</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_launch_build">Launch AI Build</string>
+    <string name="action_run_sandbox">Run</string>
+    <string name="action_debug_ai">Debug</string>
+    <string name="action_test_ai">Test</string>
+    <string name="action_export_zip">Export ZIP</string>
+    <string name="action_save_file">Save</string>
+    <string name="action_approve_continue">Approve &amp; Continue</string>
+</resources>

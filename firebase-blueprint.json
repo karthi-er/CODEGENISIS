@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile for CodeGenesis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User-level AI model and sandbox execution preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "preferredModel": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite"] },
+        "sandboxTimeoutSec": { "type": "integer", "description": "Max sandbox execution timeout in seconds" },
+        "sandboxMemoryMb": { "type": "integer", "description": "Max sandbox memory limit in MB" },
+        "requireApprovalGate": { "type": "boolean", "description": "Pause workflow for user approval before finalizing" },
+        "autoDebugEnabled": { "type": "boolean", "description": "Automatically invoke AI Debugging Agent on errors" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "preferredModel", "sandboxTimeoutSec", "sandboxMemoryMb", "requireApprovalGate", "autoDebugEnabled", "createdAt", "updatedAt"]
+    },
+    "ProjectRecord": {
+      "title": "ProjectRecord",
+      "description": "Autonomous software project generated and managed by CodeGenesis agents.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "prompt": { "type": "string" },
+        "techStack": { "type": "string" },
+        "status": { "type": "string", "enum": ["QUEUED", "RUNNING", "AWAITING_APPROVAL", "COMPLETED", "FAILED"] },
+        "currentStage": { "type": "string" },
+        "qualityScore": { "type": "integer" },
+        "testPassRate": { "type": "integer" },
+        "filesCount": { "type": "integer" },
+        "bugsFixedCount": { "type": "integer" },
+        "architectureSummary": { "type": "string" },
+        "requirementsSummary": { "type": "string" },
+        "documentationMarkdown": { "type": "string" },
+        "reviewSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "description", "prompt", "techStack", "status", "currentStage", "qualityScore", "testPassRate", "filesCount", "bugsFixedCount", "architectureSummary", "requirementsSummary", "documentationMarkdown", "reviewSummary", "createdAt", "updatedAt"]
+    },
+    "ProjectFile": {
+      "title": "ProjectFile",
+      "description": "Source code, configuration, test, or documentation file inside a project.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "path": { "type": "string" },
+        "name": { "type": "string" },
+        "language": { "type": "string" },
+        "content": { "type": "string" },
+        "agentAuthor": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "path", "name", "language", "content", "agentAuthor", "sizeBytes", "createdAt", "updatedAt"]
+    },
+    "RequirementItem": {
+      "title": "RequirementItem",
+      "description": "Structured software requirement extracted by Requirement Analyst.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "category": { "type": "string", "enum": ["FUNCTIONAL", "NON_FUNCTIONAL", "SECURITY", "API", "DATABASE"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "category", "title", "description", "priority", "createdAt"]
+    },
+    "AgentTask": {
+      "title": "AgentTask",
+      "description": "Execution state of one of the 8 specialized CodeGenesis agents.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "agentName": { "type": "string" },
+        "stageOrder": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "RUNNING", "AWAITING_APPROVAL", "COMPLETED", "FAILED"] },
+        "summary": { "type": "string" },
+        "outputPreview": { "type": "string" },
+        "durationMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "agentId", "agentName", "stageOrder", "status", "summary", "outputPreview", "durationMs", "createdAt", "updatedAt"]
+    },
+    "AgentExecutionLog": {
+      "title": "AgentExecutionLog",
+      "description": "Real-time orchestration log entry emitted by an agent.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "agentName": { "type": "string" },
+        "level": { "type": "string", "enum": ["INFO", "WARN", "ERROR", "SUCCESS"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "agentName", "level", "message", "createdAt"]
+    },
+    "CodeExecutionLog": {
+      "title": "CodeExecutionLog",
+      "description": "Isolated sandbox execution output and resource metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "command": { "type": "string" },
+        "stdout": { "type": "string" },
+        "stderr": { "type": "string" },
+        "exitCode": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "memoryMb": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PASSED", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "command", "stdout", "stderr", "exitCode", "durationMs", "memoryMb", "status", "createdAt"]
+    },
+    "DebuggingRecord": {
+      "title": "DebuggingRecord",
+      "description": "AI Debugging Agent root cause analysis and code patch record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "filePath": { "type": "string" },
+        "errorSummary": { "type": "string" },
+        "rootCause": { "type": "string" },
+        "fixDescription": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "filePath", "errorSummary", "rootCause", "fixDescription", "resolved", "createdAt"]
+    },
+    "TestResultRecord": {
+      "title": "TestResultRecord",
+      "description": "Automated test case execution result.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "suiteName": { "type": "string" },
+        "testName": { "type": "string" },
+        "status": { "type": "string", "enum": ["PASSED", "FAILED", "SKIPPED"] },
+        "durationMs": { "type": "integer" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "suiteName", "testName", "status", "durationMs", "details", "createdAt"]
+    },
+    "ProjectVersion": {
+      "title": "ProjectVersion",
+      "description": "Version snapshot of a project workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "versionLabel": { "type": "string" },
+        "commitMessage": { "type": "string" },
+        "fileCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "versionLabel", "commitMessage", "fileCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User configuration and sandbox preferences."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectRecord" },
+      "description": "User-owned autonomous AI software engineering projects."
+    },
+    "/users/{userId}/projects/{projectId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/ProjectFile" },
+      "description": "Source files belonging to a project."
+    },
+    "/users/{userId}/projects/{projectId}/requirements/{reqId}": {
+      "schema": { "$ref": "#/entities/RequirementItem" },
+      "description": "Extracted software requirements for a project."
+    },
+    "/users/{userId}/projects/{projectId}/agentTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/AgentTask" },
+      "description": "Pipeline tasks for the 8 specialized agents."
+    },
+    "/users/{userId}/projects/{projectId}/agentLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AgentExecutionLog" },
+      "description": "Streaming orchestration log entries."
+    },
+    "/users/{userId}/projects/{projectId}/executionLogs/{execId}": {
+      "schema": { "$ref": "#/entities/CodeExecutionLog" },
+      "description": "Isolated sandbox execution outputs."
+    },
+    "/users/{userId}/projects/{projectId}/debugHistory/{debugId}": {
+      "schema": { "$ref": "#/entities/DebuggingRecord" },
+      "description": "Debugging patches and root-cause analyses."
+    },
+    "/users/{userId}/projects/{projectId}/testResults/{testId}": {
+      "schema": { "$ref": "#/entities/TestResultRecord" },
+      "description": "Automated test suite execution results."
+    },
+    "/users/{userId}/projects/{projectId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ProjectVersion" },
+      "description": "Version snapshots of generated projects."
+    }
+  }
+}
